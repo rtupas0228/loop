@@ -1,75 +1,30 @@
-# Loop — chat together
+# Loop Messenger v2 — Cloudflare Pages edition
 
-A responsive, guest-based messaging app for Cloudflare Pages with persistent D1 storage. It supports separate conversations, invite links, two-way text messaging, emojis, saved conversation shortcuts, and search of loaded messages. New messages are fetched approximately every four seconds while a conversation is open.
+This update supports quoted replies, deletion of your own messages for everyone, photo/video attachments, and a new neutral URL. Conversations are still invite-only by secret link; guest identities are browser-local.
 
-## 1. GitHub
+## Deploy with a neutral address (no personal name)
 
-1. Download the ZIP and extract it.
-2. Create a new GitHub repository (private or public), for example `loop-chat`.
-3. Upload the **contents** of the extracted ZIP into the repository root. Do not upload the ZIP itself. Preserve the `public` and `functions` folders. Commit to `main`.
-4. Check the repo root has `public/`, `functions/`, `schema.sql`, `package.json`, and `README.md`.
+1. Extract this ZIP. Create a NEW GitHub repository (private is fine), e.g. loop-messenger-v2. Upload the contents, preserving public/ and functions/ directories. Do not upload the ZIP itself.
+2. In Cloudflare, choose **Compute → Workers & Pages → Create application → Pages → Import an existing Git repository**. Choose **Pages**, not Workers or static direct upload.
+3. Select your new GitHub repository and choose an available project name, e.g. loop-chatroom. This makes a URL such as https://loop-chatroom.pages.dev/ if available. Choose any neutral name you like; Cloudflare supplies the actual URL.
+4. Set Framework preset None, production branch main, build command exit 0, build output directory public, root directory blank. Deploy.
+5. For a clean installation create a NEW D1 database (e.g. loop-v2-db) and run schema.sql in its Console. Alternatively, to preserve existing conversations, use your original loop-chat-db and execute migrate-existing-db.sql exactly ONCE, one statement at a time if necessary. Do not run the migration twice. The v2 schema is backward compatible with the older text API.
+6. In the new Pages project's Settings → Bindings, add D1 database binding variable DB, selecting the appropriate database.
+7. Optional media storage: in Storage & databases → R2, activate R2 if needed (billing setup and usage limits may apply), create PRIVATE bucket loop-media, and leave public access disabled. In the Pages project's Settings → Bindings, add R2 bucket binding variable MEDIA and choose loop-media. Do not use a public bucket URL or API key. Text messaging works without MEDIA; uploads require it.
+8. Redeploy after adding bindings and use the production pages.dev URL. Test with two independent browser windows and an invite link.
 
-## 2. Cloudflare Pages
+## Usage
+- Reply: click Reply beneath any non-deleted message and write a response.
+- Delete: click Delete under your own message and confirm. The content is cleared; other guests see a tombstone. Deletion is not available for other users' messages, and it cannot revoke already copied/downloaded content or backups.
+- Photo/video: click + beside the message box, choose a file, add a caption if you wish, then send. JPG/PNG/WebP/GIF up to 10 MB; MP4/WebM/MOV up to 25 MB. Browser playback support varies by codec, especially MOV.
+- Invites: share the unique invite link for the chat. It automatically uses your current hostname; no personal account name is embedded in the link when deployed at a neutral pages.dev hostname.
+- A new browser or hostname is a new guest profile. To join existing chats after moving hostnames, paste the original invite link into the new app (if connected to the original/migrated database). Display names are not verified; the old browser identity is not automatically transferred.
 
-1. Sign in at https://dash.cloudflare.com/.
-2. Open **Workers & Pages → Create application → Pages → Import an existing Git repository**.
-3. Connect GitHub and choose your repository.
-4. Use these build settings:
+## Safety and storage
+Anyone holding a conversation invite can read and send in that room; attachment URLs use the same secret room capability. No end-to-end encryption, account authentication, broad abuse protection, or guaranteed retention/erasure. Use for trusted small groups, not confidential or corporate customer data. R2 storage/billing and D1/Functions quotas may apply; the simple implementation is not optimized for very large rooms or upload concurrency. Video files are uploaded as-is, not transcoded. Keep the bucket private.
 
-| Setting | Value |
-|---|---|
-| Production branch | main |
-| Framework preset | None |
-| Build command | exit 0 |
-| Build output directory | public |
-| Root directory | Leave blank (repository root) |
+## Test
+Node 24: npm test. This exercises the actual API with in-memory SQLite and mock R2, not a live Pages deployment. The UI is plain HTML/CSS/JS.
 
-5. Save and deploy. Your site will get a public HTTPS `*.pages.dev` URL. No Cloudflare Access login is required unless you enable Access. The front end opens immediately, but chat will not work until D1 is configured.
-
-## 3. Create the D1 database
-
-1. In the Cloudflare dashboard, navigate to **D1 SQL database** (under Storage & databases in some dashboard versions).
-2. Click **Create database**, name it `loop-chat-db`, and create it.
-3. Open that database and go to **Console**.
-4. Open the included `schema.sql` on your computer. Copy its SQL content into the console and click **Execute**. If your console only accepts one statement at a time, execute each semicolon-terminated statement separately, from top to bottom. Confirm the rooms and messages tables exist.
-5. Go back to **Workers & Pages → your Pages project → Settings → Bindings → Add → D1 database bindings**.
-6. Set the variable name to **DB** (uppercase, exactly). Select `loop-chat-db`. Save the production binding.
-7. Redeploy the production deployment. If there is no redeploy option, push a small new commit to the GitHub repo.
-
-## 4. Test with incognito
-
-1. Open your production `*.pages.dev` URL in a regular browser tab.
-2. Set your guest name, such as Rina, and create a conversation.
-3. Select **Invite** to copy a conversation link.
-4. Open a private/incognito window and paste that exact invite link. Use a different name, such as Guest.
-5. Send a message from each window. Both windows should see the messages in approximately four seconds.
-6. Reload and reopen that invite link: messages are stored in Cloudflare D1 and survive reloads. Private browser profiles and chat shortcuts are erased on closing the incognito session; use the invite link again to rejoin.
-
-## Important notes
-
-- Anyone with a conversation's secret invite link can read its history and send messages. Share only with intended people. Guest display names are not verified and are not unique. No password, contact directory, verified accounts, read receipts, voice/video calling, attachments, message deletion or end-to-end encryption is included.
-- Use for a small trusted group or testing, not confidential customer data. The app stores message contents in D1. The database owner can read them. This starter includes basic per-visitor sending limits, but not comprehensive abuse protection, moderation or retention controls. Cloudflare usage limits may apply; frequent polling consumes function/database requests.
-- Opening index.html directly will only show the interface; backend functionality needs Cloudflare Pages Functions and a D1 database binding.
-- If the site opens but chat returns a backend error, confirm `functions/api/chat.js` is at the repository root under `functions`, `public/_routes.json` is present, and the deployment output directory is `public`.
-- If the error says database not connected, confirm the production binding is named `DB` and redeploy. If it says schema not applied, execute `schema.sql` on the same database.
-- If the Incognito window asks you to sign in to Cloudflare, use the public production URL, and check that Cloudflare Access is not intentionally enabled on that URL.
-- The UI uses no third-party runtime libraries, fonts or CDN scripts.
-
-## Source files
-
-- `public/index.html` — chat interface
-- `public/style.css` — responsive design
-- `public/app.js` — conversations, guest profiles, message sync and invites
-- `public/_headers` — browser security headers
-- `public/_routes.json` — invoke Pages Functions only for API routes
-- `functions/api/chat.js` — database-backed Pages Function
-- `schema.sql` — D1 database schema
-- `tests/chat.test.js` — automated backend integration test using Node's built-in SQLite (Node 24)
-- `package.json` — test command; no runtime dependencies
-
-Run `npm test` with Node.js 24 to test the API against an in-memory SQLite adapter.
-
-Official setup references:
-- https://developers.cloudflare.com/pages/framework-guides/deploy-anything/
-- https://developers.cloudflare.com/pages/functions/bindings/
-- https://developers.cloudflare.com/d1/get-started/
+## Existing Worker alternative
+If you prefer the existing workers.dev deployment, maintain the previous root worker.js and wrangler.jsonc, and add an R2 binding named MEDIA to its Wrangler configuration. The Worker routes GET and POST /api/chat to the same onRequest handler. The original workers.dev hostname contains your Cloudflare account subdomain; you may instead attach an owned custom domain to that Worker. This ZIP is specifically the Pages variant and deliberately does not include a Worker config to avoid choosing the wrong runtime.
