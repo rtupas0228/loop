@@ -1,0 +1,18 @@
+{
+  "name": "loop",
+  "main": "./worker.js",
+  "compatibility_date": "2026-12-29",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "loop-chat-db",
+      "database_id": "3d942805-5143-4dd2-a4b5-da6828fe7a1a"
+    }
+  ]
+}
